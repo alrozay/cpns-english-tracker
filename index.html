@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tracker</title>
+  <title>Tracker Belajar CPNS & Bahasa Inggris</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
@@ -156,7 +156,7 @@
           <select id="cpns-cat" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
             <option value="TWK">TWK</option>
             <option value="TIU">TIU</option>
-            <option value="TKP">TKP</option>
+            <option value="TKP / TKD">TKP / TKD</option>
             <option value="SKB">SKB Bidang</option>
           </select>
           <input id="cpns-input" type="text" required placeholder="Nama sub-materi..." class="sm:col-span-2 px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
@@ -165,6 +165,90 @@
           </button>
         </form>
         <ul id="cpns-list" class="divide-y divide-slate-100"></ul>
+      </div>
+
+      <!-- BANK SOAL & LATIHAN PER SUB-BAB (UPLOAD FILE JSON / CSV) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Bank Soal & Latihan per Sub-Bab</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Unggah file soal (<code class="bg-slate-100 px-1 rounded">.json</code> atau <code class="bg-slate-100 px-1 rounded">.csv</code>) untuk latihan soal berdasarkan sub-bab TWK, TIU, TKP/TKD, atau SKB.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <label class="px-3 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl cursor-pointer transition">
+              Upload File Soal (.json/.csv)
+              <input id="question-file-input" type="file" accept=".json,.csv" onchange="handleQuestionFileUpload(event)" class="hidden" />
+            </label>
+            <button onclick="downloadSampleJson()" class="px-3 py-2 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition">
+              Contoh .JSON
+            </button>
+            <button onclick="downloadSampleCsv()" class="px-3 py-2 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition">
+              Contoh .CSV
+            </button>
+          </div>
+        </div>
+
+        <p id="question-upload-status" class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2 mb-4 hidden"></p>
+
+        <!-- Ringkasan & Filter Sub-Bab -->
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3.5 mb-5">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-semibold text-slate-700">Sub-Bab:</span>
+            <span id="q-count-all" class="px-2 py-0.5 rounded bg-white border border-slate-200 font-medium">Semua: 0</span>
+            <span id="q-count-twk" class="px-2 py-0.5 rounded bg-white border border-slate-200 font-medium">TWK: 0</span>
+            <span id="q-count-tiu" class="px-2 py-0.5 rounded bg-white border border-slate-200 font-medium">TIU: 0</span>
+            <span id="q-count-tkd" class="px-2 py-0.5 rounded bg-white border border-slate-200 font-medium">TKP/TKD: 0</span>
+            <span id="q-count-skb" class="px-2 py-0.5 rounded bg-white border border-slate-200 font-medium">SKB: 0</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <select id="quiz-subbab-filter" onchange="onSubbabFilterChange()" class="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white text-slate-700">
+              <option value="ALL">Semua Sub-Bab</option>
+              <option value="TWK">TWK</option>
+              <option value="TIU">TIU</option>
+              <option value="TKP / TKD">TKP / TKD</option>
+              <option value="SKB">SKB</option>
+            </select>
+            <button onclick="clearQuestionBank()" class="px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg border border-rose-200">
+              Hapus Bank Soal
+            </button>
+          </div>
+        </div>
+
+        <!-- Area Latihan Soal Interaktif -->
+        <div id="quiz-workspace" class="border border-slate-200 rounded-2xl p-5 bg-white">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span id="quiz-badge-cat" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">-</span>
+              <span id="quiz-progress-text" class="text-xs font-medium text-slate-500">Soal 0 dari 0</span>
+            </div>
+            <div class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">
+              Skor Sesi: <span id="quiz-score-correct">0</span> / <span id="quiz-score-answered">0</span>
+            </div>
+          </div>
+
+          <p id="quiz-question-text" class="text-sm sm:text-base font-semibold text-slate-900 leading-relaxed mb-4">
+            Belum ada soal pada sub-bab ini.
+          </p>
+
+          <div id="quiz-options-list" class="space-y-2 mb-4"></div>
+
+          <div id="quiz-explanation-box" class="hidden text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl p-3.5 mb-4 text-slate-700"></div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <div class="flex gap-2">
+              <button onclick="prevQuizQuestion()" id="btn-prev-q" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-40">
+                Sebelumnya
+              </button>
+              <button onclick="nextQuizQuestion()" id="btn-next-q" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-40">
+                Soal Berikutnya
+              </button>
+            </div>
+            <button onclick="resetQuizSession()" class="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">
+              Ulangi Sesi Sub-Bab
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Log Skor Tryout CAT -->
@@ -230,7 +314,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
           <div>
             <h2 class="text-lg font-bold text-slate-900">Catat Progres Kegiatan Hari Ini</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Mencatat otomatis saat checklist dicentang/sesi Pomodoro selesai, atau input manual nilai/durasi.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Mencatat otomatis saat checklist dicentang/sesi Pomodoro selesai/latihan soal dijawab, atau input manual nilai/durasi.</p>
           </div>
           <span class="text-xs font-semibold px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 w-fit">
             Mulai: <span id="history-start-date">-</span>
@@ -298,6 +382,48 @@
 
     const TODAY_STR = getLocalDateStr();
 
+    const sampleQuestions = [
+      {
+        id: 'q-sample-1',
+        subbab: 'TWK',
+        question: 'Pengamalan sila ketiga Pancasila dalam kehidupan sehari-hari di lingkungan kerja atau masyarakat tercermin pada sikap...',
+        options: {
+          A: 'Mengutamakan kepentingan bangsa dan negara di atas kepentingan pribadi atau golongan',
+          B: 'Memberikan kebebasan mutlak tanpa batas dalam menyampaikan pendapat',
+          C: 'Membiasakan gaya hidup mewah agar dihormati lingkungan sekitar',
+          D: 'Menolak kerja sama dengan rekan kerja yang berbeda latar belakang daerah'
+        },
+        answer: 'A',
+        explanation: 'Sila Persatuan Indonesia menekankan sikap mendahulukan kepentingan bersama, persatuan, dan kesatuan di atas kepentingan pribadi maupun golongan.'
+      },
+      {
+        id: 'q-sample-2',
+        subbab: 'TIU',
+        question: 'Jika 4 pekerja dapat menyelesaikan suatu pekerjaan dalam 12 hari dengan kecepatan sama, berapa hari yang dibutuhkan 6 pekerja?',
+        options: {
+          A: '6 hari',
+          B: '8 hari',
+          C: '9 hari',
+          D: '18 hari'
+        },
+        answer: 'B',
+        explanation: 'Perbandingan berbalik nilai: 4 × 12 = 6 × x → 48 = 6x → x = 8 hari.'
+      },
+      {
+        id: 'q-sample-3',
+        subbab: 'TKP / TKD',
+        question: 'Saat antrean layanan sedang padat dan sistem komputer melambat, tindakan paling tepat yang kamu lakukan adalah...',
+        options: {
+          A: 'Meminta pemohon menunggu tanpa memberikan informasi perkiraan waktu',
+          B: 'Menyalahkan gangguan jaringan secara berulang kepada pemohon',
+          C: 'Menjelaskan kondisi secara sopan, memprioritaskan kelompok rentan, dan mencari alternatif proses yang tetap sesuai prosedur',
+          D: 'Menutup loket lebih awal agar tidak terjadi komplain langsung'
+        },
+        answer: 'C',
+        explanation: 'Pelayanan publik yang profesional menuntut komunikasi transparan, empati, serta kepatuhan pada prosedur.'
+      }
+    ];
+
     const defaultData = {
       trackingStartDate: TODAY_STR,
       daily: [
@@ -310,9 +436,10 @@
         { id: 102, cat: 'TWK', text: 'UUD 1945, NKRI & Pilar Negara', done: false },
         { id: 103, cat: 'TIU', text: 'Kemampuan Verbal (Analogi, Silogisme, Analitis)', done: false },
         { id: 104, cat: 'TIU', text: 'Kemampuan Numerik (Deret, Perbandingan, Soal Cerita)', done: false },
-        { id: 105, cat: 'TKP', text: 'Pelayanan Publik, Jejaring Kerja & Profesionalisme', done: false },
+        { id: 105, cat: 'TKP / TKD', text: 'Pelayanan Publik, Jejaring Kerja & Profesionalisme', done: false },
         { id: 106, cat: 'SKB', text: 'Pemetaan Kisi-Kisi Kompetensi Bidang Teknis', done: false }
       ],
+      questionBank: sampleQuestions,
       tryouts: [],
       english: [
         { id: 201, text: 'Grammar Dasar: Tenses & Subject-Verb Agreement', done: false },
@@ -330,6 +457,7 @@
     let state = Object.assign({}, defaultData, rawSaved);
     if (!state.trackingStartDate) state.trackingStartDate = TODAY_STR;
     if (!Array.isArray(state.history)) state.history = [];
+    if (!Array.isArray(state.questionBank)) state.questionBank = sampleQuestions;
 
     function recordHistory(activity, value = 1, source = 'Manual') {
       const cleanActivity = String(activity || '').trim();
@@ -344,6 +472,303 @@
         source
       });
     }
+
+    // --- NORMALISASI SUB-BAB & LOGIKA LATIHAN SOAL ---
+    function normalizeSubbab(raw) {
+      const s = String(raw || '').trim().toUpperCase();
+      if (s === 'TWK') return 'TWK';
+      if (s === 'TIU') return 'TIU';
+      if (s === 'TKP' || s === 'TKD' || s === 'TKP / TKD' || s === 'TKP/TKD') return 'TKP / TKD';
+      if (s === 'SKB' || s === 'SKB BIDANG') return 'SKB';
+      return 'TWK';
+    }
+
+    function normalizeAnswerKey(raw) {
+      const k = String(raw || '').trim().toUpperCase();
+      return ['A', 'B', 'C', 'D'].includes(k) ? k : 'A';
+    }
+
+    function parseCsvLine(line) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes) {
+          result.push(current.trim());
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    }
+
+    function parseQuestionsFromCsv(text) {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (!lines.length) return [];
+
+      const firstCols = parseCsvLine(lines[0]).map(c => c.toLowerCase());
+      const hasHeader = firstCols.includes('question') || firstCols.includes('soal') || firstCols.includes('subbab');
+      const dataLines = hasHeader ? lines.slice(1) : lines;
+
+      return dataLines.map((line, idx) => {
+        // Format kolom: subbab, question, option_a, option_b, option_c, option_d, answer, explanation
+        const cols = parseCsvLine(line);
+        return {
+          id: `q-csv-${Date.now()}-${idx}`,
+          subbab: normalizeSubbab(cols[0] || 'TWK'),
+          question: cols[1] || '',
+          options: {
+            A: cols[2] || '',
+            B: cols[3] || '',
+            C: cols[4] || '',
+            D: cols[5] || ''
+          },
+          answer: normalizeAnswerKey(cols[6] || 'A'),
+          explanation: cols[7] || ''
+        };
+      }).filter(q => q.question && (q.options.A || q.options.B));
+    }
+
+    function parseQuestionsFromJson(text) {
+      const parsed = JSON.parse(text);
+      const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.questions) ? parsed.questions : []);
+      return arr.map((item, idx) => {
+        const opts = item.options || {};
+        return {
+          id: item.id || `q-json-${Date.now()}-${idx}`,
+          subbab: normalizeSubbab(item.subbab || item.kategori || item.category || 'TWK'),
+          question: String(item.question || item.soal || '').trim(),
+          options: {
+            A: String(opts.A ?? item.option_a ?? item.a ?? '').trim(),
+            B: String(opts.B ?? item.option_b ?? item.b ?? '').trim(),
+            C: String(opts.C ?? item.option_c ?? item.c ?? '').trim(),
+            D: String(opts.D ?? item.option_d ?? item.d ?? '').trim()
+          },
+          answer: normalizeAnswerKey(item.answer ?? item.jawaban ?? 'A'),
+          explanation: String(item.explanation ?? item.pembahasan ?? '').trim()
+        };
+      }).filter(q => q.question && (q.options.A || q.options.B));
+    }
+
+    function handleQuestionFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const statusEl = document.getElementById('question-upload-status');
+      const reader = new FileReader();
+
+      reader.onload = ev => {
+        try {
+          const content = String(ev.target.result || '');
+          const isCsv = file.name.toLowerCase().endsWith('.csv');
+          const imported = isCsv ? parseQuestionsFromCsv(content) : parseQuestionsFromJson(content);
+
+          if (!imported.length) {
+            alert('Tidak ada soal valid yang ditemukan dalam file. Periksa format kolom/struktur JSON atau CSV.');
+            return;
+          }
+
+          state.questionBank = [...state.questionBank, ...imported];
+          quizIndex = 0;
+          quizAnswers = {};
+          saveState();
+
+          statusEl.textContent = `Berhasil menambahkan ${imported.length} soal dari "${file.name}".`;
+          statusEl.classList.remove('hidden');
+        } catch (err) {
+          alert('Gagal membaca file soal. Pastikan format JSON atau CSV sudah benar.');
+        } finally {
+          event.target.value = '';
+        }
+      };
+
+      reader.readAsText(file);
+    }
+
+    function clearQuestionBank() {
+      if (!confirm('Hapus seluruh bank soal yang tersimpan?')) return;
+      state.questionBank = [];
+      quizIndex = 0;
+      quizAnswers = {};
+      saveState();
+    }
+
+    function downloadSampleJson() {
+      const blob = new Blob([JSON.stringify(sampleQuestions, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'contoh-bank-soal-cpns.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadSampleCsv() {
+      const rows = [
+        ['subbab', 'question', 'option_a', 'option_b', 'option_c', 'option_d', 'answer', 'explanation'],
+        ['TWK', 'Lambang negara kesatuan republik indonesia adalah...', 'Burung Garuda', 'Pohon Beringin', 'Bintang Emas', 'Rantai Baja', 'A', 'Lambang negara Indonesia adalah Garuda Pancasila.'],
+        ['TIU', 'Jika semua pegawai disiplin dan Budi adalah pegawai, maka...', 'Budi pasti disiplin', 'Budi belum tentu disiplin', 'Budi tidak disiplin', 'Tidak dapat disimpulkan', 'A', 'Silogisme kategoris: semua A adalah B; C adalah A; maka C adalah B.']
+      ];
+      const csvStr = rows.map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csvStr], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'contoh-bank-soal-cpns.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    let quizIndex = 0;
+    let quizAnswers = {};
+
+    function getFilteredQuestions() {
+      const selected = document.getElementById('quiz-subbab-filter').value;
+      if (selected === 'ALL') return state.questionBank;
+      return state.questionBank.filter(q => normalizeSubbab(q.subbab) === selected);
+    }
+
+    function onSubbabFilterChange() {
+      quizIndex = 0;
+      renderQuizWorkspace();
+    }
+
+    function resetQuizSession() {
+      quizIndex = 0;
+      quizAnswers = {};
+      renderQuizWorkspace();
+    }
+
+    function selectQuizOption(questionId, chosenKey) {
+      const q = state.questionBank.find(item => item.id === questionId);
+      if (!q) return;
+
+      const prevChosen = quizAnswers[questionId];
+      quizAnswers[questionId] = chosenKey;
+
+      if (!prevChosen) {
+        const subLabel = normalizeSubbab(q.subbab);
+        recordHistory(`Latihan Soal ${subLabel}`, 1, 'Latihan Soal');
+        saveState();
+      } else {
+        renderQuizWorkspace();
+      }
+    }
+
+    function prevQuizQuestion() {
+      if (quizIndex > 0) {
+        quizIndex--;
+        renderQuizWorkspace();
+      }
+    }
+
+    function nextQuizQuestion() {
+      const list = getFilteredQuestions();
+      if (quizIndex < list.length - 1) {
+        quizIndex++;
+        renderQuizWorkspace();
+      }
+    }
+
+    function renderQuizWorkspace() {
+      const allQ = state.questionBank;
+      document.getElementById('q-count-all').textContent = `Semua: ${allQ.length}`;
+      document.getElementById('q-count-twk').textContent = `TWK: ${allQ.filter(q => normalizeSubbab(q.subbab) === 'TWK').length}`;
+      document.getElementById('q-count-tiu').textContent = `TIU: ${allQ.filter(q => normalizeSubbab(q.subbab) === 'TIU').length}`;
+      document.getElementById('q-count-tkd').textContent = `TKP/TKD: ${allQ.filter(q => normalizeSubbab(q.subbab) === 'TKP / TKD').length}`;
+      document.getElementById('q-count-skb').textContent = `SKB: ${allQ.filter(q => normalizeSubbab(q.subbab) === 'SKB').length}`;
+
+      const list = getFilteredQuestions();
+      const badgeEl = document.getElementById('quiz-badge-cat');
+      const progEl = document.getElementById('quiz-progress-text');
+      const qTextEl = document.getElementById('quiz-question-text');
+      const optsEl = document.getElementById('quiz-options-list');
+      const expEl = document.getElementById('quiz-explanation-box');
+      const prevBtn = document.getElementById('btn-prev-q');
+      const nextBtn = document.getElementById('btn-next-q');
+
+      let correctCount = 0;
+      let answeredCount = 0;
+      list.forEach(item => {
+        if (quizAnswers[item.id]) {
+          answeredCount++;
+          if (quizAnswers[item.id] === normalizeAnswerKey(item.answer)) {
+            correctCount++;
+          }
+        }
+      });
+
+      document.getElementById('quiz-score-correct').textContent = correctCount;
+      document.getElementById('quiz-score-answered').textContent = answeredCount;
+
+      if (!list.length) {
+        badgeEl.textContent = document.getElementById('quiz-subbab-filter').value;
+        progEl.textContent = 'Soal 0 dari 0';
+        qTextEl.textContent = 'Belum ada soal pada sub-bab ini. Unggah file .json atau .csv di atas untuk menambah soal.';
+        optsEl.innerHTML = '';
+        expEl.classList.add('hidden');
+        prevBtn.disabled = true;
+        nextBtn.disabled = true;
+        return;
+      }
+
+      if (quizIndex >= list.length) quizIndex = 0;
+      const currentQ = list[quizIndex];
+      const subbabName = normalizeSubbab(currentQ.subbab);
+      const userChoice = quizAnswers[currentQ.id] || null;
+      const correctKey = normalizeAnswerKey(currentQ.answer);
+
+      badgeEl.textContent = subbabName;
+      progEl.textContent = `Soal ${quizIndex + 1} dari ${list.length}`;
+      qTextEl.textContent = currentQ.question;
+
+      const keys = ['A', 'B', 'C', 'D'].filter(k => currentQ.options && currentQ.options[k]);
+      optsEl.innerHTML = keys.map(k => {
+        let styleClass = 'border-slate-200 bg-white hover:bg-slate-50 text-slate-800';
+        if (userChoice) {
+          if (k === correctKey) {
+            styleClass = 'border-emerald-500 bg-emerald-50 text-emerald-900 font-semibold';
+          } else if (k === userChoice && userChoice !== correctKey) {
+            styleClass = 'border-rose-400 bg-rose-50 text-rose-900';
+          } else {
+            styleClass = 'border-slate-200 bg-slate-50 text-slate-500';
+          }
+        }
+
+        return `
+          <button type="button" onclick="selectQuizOption('${String(currentQ.id).replace(/'/g, '')}', '${k}')" class="w-full text-left px-4 py-2.5 text-xs sm:text-sm border rounded-xl transition flex items-start gap-2.5 ${styleClass}">
+            <span class="font-bold shrink-0">${k}.</span>
+            <span>${escapeHtml(currentQ.options[k])}</span>
+          </button>
+        `;
+      }).join('');
+
+      if (userChoice) {
+        const isRight = userChoice === correctKey;
+        expEl.classList.remove('hidden');
+        expEl.innerHTML = `
+          <p class="font-bold ${isRight ? 'text-emerald-700' : 'text-rose-700'} mb-1">
+            ${isRight ? 'Jawaban Tepat!' : `Kurang tepat — Jawaban benar: ${correctKey}`}
+          </p>
+          <p class="text-slate-600">${escapeHtml(currentQ.explanation || 'Pembahasan belum diisi pada file soal.')}</p>
+        `;
+      } else {
+        expEl.classList.add('hidden');
+      }
+
+      prevBtn.disabled = quizIndex === 0;
+      nextBtn.disabled = quizIndex === list.length - 1;
+    }
+    // --- AKHIR LOGIKA LATIHAN SOAL ---
 
     // --- LOGIKA JAM TERKINI ---
     function getTimezoneLabel(date) {
@@ -720,6 +1145,7 @@
       renderChecklist('daily', 'daily-list');
       renderChecklist('cpns', 'cpns-list', true);
       renderChecklist('english', 'eng-list');
+      renderQuizWorkspace();
 
       document.getElementById('tryout-list').innerHTML = state.tryouts.map(t => `
         <tr>
@@ -791,6 +1217,9 @@
           state = Object.assign({}, defaultData, parsed);
           if (!state.trackingStartDate) state.trackingStartDate = TODAY_STR;
           if (!Array.isArray(state.history)) state.history = [];
+          if (!Array.isArray(state.questionBank)) state.questionBank = sampleQuestions;
+          quizIndex = 0;
+          quizAnswers = {};
           saveState();
         } catch {
           alert('Format file JSON tidak valid.');
