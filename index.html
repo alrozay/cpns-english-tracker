@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tracker Belajar CPNS & Bahasa Inggris</title>
+  <title>Tracker</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen font-sans">
   <div class="max-w-4xl mx-auto px-4 py-8">
@@ -14,6 +15,7 @@
         <div>
           <h1 class="text-2xl font-bold text-slate-900">Study & Activity Tracker</h1>
           <p class="text-sm text-slate-500 mt-1">Persiapan Seleksi CPNS, Bahasa Inggris & Rutinitas Harian</p>
+          <p id="tracking-start-info" class="text-xs text-indigo-600 font-medium mt-1.5">History dimulai: Hari ini</p>
         </div>
 
         <div class="flex flex-col sm:items-end gap-2">
@@ -111,14 +113,17 @@
 
     <!-- Navigasi Tab -->
     <nav class="flex gap-2 mb-6 overflow-x-auto pb-1">
-      <button onclick="switchTab('daily')" id="tab-daily" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white shadow-sm">
+      <button onclick="switchTab('daily')" id="tab-daily" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white shadow-sm whitespace-nowrap">
         Kegiatan Harian
       </button>
-      <button onclick="switchTab('cpns')" id="tab-cpns" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
+      <button onclick="switchTab('cpns')" id="tab-cpns" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 whitespace-nowrap">
         Persiapan CPNS
       </button>
-      <button onclick="switchTab('english')" id="tab-english" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
+      <button onclick="switchTab('english')" id="tab-english" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 whitespace-nowrap">
         Bahasa Inggris
+      </button>
+      <button onclick="switchTab('history')" id="tab-history" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 whitespace-nowrap">
+        History & Grafik
       </button>
     </nav>
 
@@ -218,12 +223,83 @@
         <ul id="vocab-list" class="divide-y divide-slate-100"></ul>
       </div>
     </section>
+
+    <!-- SECTION 4: HISTORY & GRAFIK KEGIATAN -->
+    <section id="section-history" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Catat Progres Kegiatan Hari Ini</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Mencatat otomatis saat checklist dicentang/sesi Pomodoro selesai, atau input manual nilai/durasi.</p>
+          </div>
+          <span class="text-xs font-semibold px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 w-fit">
+            Mulai: <span id="history-start-date">-</span>
+          </span>
+        </div>
+
+        <form onsubmit="addHistoryEntry(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 mb-6">
+          <input id="hist-activity" list="activity-suggestions" type="text" required placeholder="Nama kegiatan (misal: Latihan TIU)" class="sm:col-span-2 px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <datalist id="activity-suggestions"></datalist>
+          <input id="hist-value" type="number" min="1" step="1" required placeholder="Nilai / Menit (misal: 25)" class="px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl">
+            Simpan Log
+          </button>
+        </form>
+
+        <!-- Grafik Per Kegiatan -->
+        <div class="border-t border-slate-100 pt-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+            <h3 class="text-base font-bold text-slate-800">Grafik Tracking Tiap Kegiatan</h3>
+            <select id="chart-activity-filter" onchange="renderHistoryChart()" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white text-slate-700 font-medium">
+              <option value="__ALL__">Semua Kegiatan (Total Harian)</option>
+            </select>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-4 border border-slate-100">
+            <div class="relative h-64 w-full">
+              <canvas id="activityChart"></canvas>
+            </div>
+            <p id="chart-empty-msg" class="text-center text-xs text-slate-400 mt-2 hidden">
+              Belum ada data history tercatat. Centang kegiatan, selesaikan Pomodoro, atau simpan log di atas untuk melihat grafik.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabel Riwayat Tercatat -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <h3 class="text-base font-bold text-slate-900 mb-4">Riwayat Catatan Kegiatan</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="text-xs text-slate-500 uppercase bg-slate-50">
+              <tr>
+                <th class="px-3 py-2">Tanggal</th>
+                <th class="px-3 py-2">Kegiatan</th>
+                <th class="px-3 py-2">Nilai / Menit</th>
+                <th class="px-3 py-2">Sumber</th>
+                <th class="px-3 py-2"></th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </div>
 
   <script>
     const STORAGE_KEY = 'cpns_english_tracker_v1';
 
+    function getLocalDateStr(date = new Date()) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    const TODAY_STR = getLocalDateStr();
+
     const defaultData = {
+      trackingStartDate: TODAY_STR,
       daily: [
         { id: 1, text: 'Latihan 15 soal TIU (Numerik & Silogisme)', done: false },
         { id: 2, text: 'Baca 1 artikel pendek bahasa Inggris & catat 3 kata baru', done: false },
@@ -246,10 +322,28 @@
       vocab: [
         { id: 301, word: 'Inevitable', meaning: 'Tidak terhindarkan — Change is inevitable in any organization.' }
       ],
-      pomodoroSessions: 0
+      pomodoroSessions: 0,
+      history: []
     };
 
-    let state = Object.assign({}, defaultData, JSON.parse(localStorage.getItem(STORAGE_KEY)) || {});
+    const rawSaved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+    let state = Object.assign({}, defaultData, rawSaved);
+    if (!state.trackingStartDate) state.trackingStartDate = TODAY_STR;
+    if (!Array.isArray(state.history)) state.history = [];
+
+    function recordHistory(activity, value = 1, source = 'Manual') {
+      const cleanActivity = String(activity || '').trim();
+      const numVal = Number(value);
+      if (!cleanActivity || !Number.isFinite(numVal) || numVal <= 0) return;
+
+      state.history.unshift({
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        date: getLocalDateStr(),
+        activity: cleanActivity,
+        value: numVal,
+        source
+      });
+    }
 
     // --- LOGIKA JAM TERKINI ---
     function getTimezoneLabel(date) {
@@ -285,9 +379,9 @@
 
     // --- LOGIKA TIMER POMODORO ---
     const POMO_MODES = {
-      focus: { seconds: 25 * 60, label: 'Mode Fokus', color: 'rose' },
-      short: { seconds: 5 * 60, label: 'Istirahat Pendek', color: 'emerald' },
-      long: { seconds: 15 * 60, label: 'Istirahat Panjang', color: 'indigo' }
+      focus: { seconds: 25 * 60, label: 'Mode Fokus', minutes: 25 },
+      short: { seconds: 5 * 60, label: 'Istirahat Pendek', minutes: 5 },
+      long: { seconds: 15 * 60, label: 'Istirahat Panjang', minutes: 15 }
     };
 
     let pomoMode = 'focus';
@@ -366,6 +460,7 @@
 
           if (pomoMode === 'focus') {
             state.pomodoroSessions = (state.pomodoroSessions || 0) + 1;
+            recordHistory('Sesi Fokus Pomodoro (Menit)', POMO_MODES.focus.minutes, 'Pomodoro');
             saveState();
             alert('Sesi fokus 25 menit selesai! Waktunya istirahat sejenak.');
             setPomodoroMode('short');
@@ -397,20 +492,29 @@
     }
 
     function switchTab(tab) {
-      ['daily', 'cpns', 'english'].forEach(t => {
+      ['daily', 'cpns', 'english', 'history'].forEach(t => {
         document.getElementById(`section-${t}`).classList.toggle('hidden', t !== tab);
         const btn = document.getElementById(`tab-${t}`);
         if (t === tab) {
-          btn.className = 'tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white shadow-sm';
+          btn.className = 'tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white shadow-sm whitespace-nowrap';
         } else {
-          btn.className = 'tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50';
+          btn.className = 'tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 whitespace-nowrap';
         }
       });
+      if (tab === 'history') {
+        renderHistoryChart();
+      }
     }
 
     function toggleItem(listName, id) {
       const item = state[listName].find(i => i.id === id);
-      if (item) item.done = !item.done;
+      if (item) {
+        item.done = !item.done;
+        if (item.done) {
+          const label = listName === 'cpns' ? `[${item.cat}] ${item.text}` : item.text;
+          recordHistory(label, 1, 'Checklist');
+        }
+      }
       saveState();
     }
 
@@ -447,7 +551,9 @@
       const twk = Number(document.getElementById('to-twk').value);
       const tiu = Number(document.getElementById('to-tiu').value);
       const tkp = Number(document.getElementById('to-tkp').value);
-      state.tryouts.push({ id: Date.now(), name, twk, tiu, tkp, total: twk + tiu + tkp });
+      const total = twk + tiu + tkp;
+      state.tryouts.push({ id: Date.now(), name, twk, tiu, tkp, total });
+      recordHistory(`Tryout SKD: ${name}`, total, 'Tryout');
       e.target.reset();
       saveState();
     }
@@ -464,11 +570,134 @@
       e.preventDefault();
       const word = document.getElementById('vocab-word');
       const meaning = document.getElementById('vocab-meaning');
-      state.vocab.unshift({ id: Date.now(), word: word.value.trim(), meaning: meaning.value.trim() });
+      const wVal = word.value.trim();
+      state.vocab.unshift({ id: Date.now(), word: wVal, meaning: meaning.value.trim() });
+      recordHistory('Kosakata Inggris Baru', 1, 'Vocab');
       word.value = '';
       meaning.value = '';
       saveState();
     }
+
+    function addHistoryEntry(e) {
+      e.preventDefault();
+      const actInput = document.getElementById('hist-activity');
+      const valInput = document.getElementById('hist-value');
+      recordHistory(actInput.value.trim(), Number(valInput.value), 'Manual');
+      actInput.value = '';
+      valInput.value = '';
+      saveState();
+    }
+
+    function deleteHistoryEntry(id) {
+      state.history = state.history.filter(h => h.id !== id);
+      saveState();
+    }
+
+    // --- GRAFIK PER KEGIATAN ---
+    let chartInstance = null;
+
+    function getUniqueActivities() {
+      const set = new Set();
+      state.daily.forEach(d => set.add(d.text));
+      state.cpns.forEach(c => set.add(`[${c.cat}] ${c.text}`));
+      state.english.forEach(en => set.add(en.text));
+      state.history.forEach(h => set.add(h.activity));
+      return Array.from(set);
+    }
+
+    function populateActivityControls() {
+      const activities = getUniqueActivities();
+
+      const datalist = document.getElementById('activity-suggestions');
+      datalist.innerHTML = activities.map(a => `<option value="${escapeHtml(a)}"></option>`).join('');
+
+      const filterSelect = document.getElementById('chart-activity-filter');
+      const currentVal = filterSelect.value;
+      filterSelect.innerHTML = `<option value="__ALL__">Semua Kegiatan (Total Harian)</option>` +
+        activities.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
+
+      if ([...filterSelect.options].some(opt => opt.value === currentVal)) {
+        filterSelect.value = currentVal;
+      }
+    }
+
+    function getDateRangeFromStart(startStr, endStr) {
+      const dates = [];
+      const [sy, sm, sd] = startStr.split('-').map(Number);
+      const [ey, em, ed] = endStr.split('-').map(Number);
+      const curr = new Date(sy, sm - 1, sd);
+      const end = new Date(ey, em - 1, ed);
+
+      if (curr > end) return [endStr];
+
+      let guard = 0;
+      while (curr <= end && guard < 366) {
+        dates.push(getLocalDateStr(curr));
+        curr.setDate(curr.getDate() + 1);
+        guard++;
+      }
+      return dates;
+    }
+
+    function renderHistoryChart() {
+      const canvas = document.getElementById('activityChart');
+      const emptyMsg = document.getElementById('chart-empty-msg');
+      const selectedActivity = document.getElementById('chart-activity-filter').value;
+
+      const startStr = state.trackingStartDate || TODAY_STR;
+      const dates = getDateRangeFromStart(startStr, TODAY_STR);
+
+      const totalsByDate = {};
+      dates.forEach(d => { totalsByDate[d] = 0; });
+
+      state.history.forEach(item => {
+        if (selectedActivity === '__ALL__' || item.activity === selectedActivity) {
+          if (!(item.date in totalsByDate)) {
+            totalsByDate[item.date] = 0;
+          }
+          totalsByDate[item.date] += Number(item.value) || 0;
+        }
+      });
+
+      const allLabels = Object.keys(totalsByDate).sort();
+      const seriesData = allLabels.map(d => totalsByDate[d]);
+      const hasAnyValue = seriesData.some(v => v > 0);
+      emptyMsg.classList.toggle('hidden', hasAnyValue);
+
+      if (chartInstance) {
+        chartInstance.destroy();
+      }
+
+      const isAll = selectedActivity === '__ALL__';
+      chartInstance = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: allLabels,
+          datasets: [{
+            label: isAll ? 'Total Nilai / Aktivitas Harian' : selectedActivity,
+            data: seriesData,
+            backgroundColor: isAll ? 'rgba(79, 70, 229, 0.75)' : 'rgba(16, 185, 129, 0.75)',
+            borderColor: isAll ? 'rgb(67, 56, 202)' : 'rgb(5, 150, 105)',
+            borderWidth: 1.5,
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { precision: 0 }
+            }
+          },
+          plugins: {
+            legend: { display: true }
+          }
+        }
+      });
+    }
+    // --- AKHIR GRAFIK ---
 
     function renderChecklist(listName, elementId, showBadge = false) {
       const ul = document.getElementById(elementId);
@@ -485,6 +714,9 @@
     }
 
     function renderAll() {
+      document.getElementById('tracking-start-info').textContent = `History dimulai: ${state.trackingStartDate}`;
+      document.getElementById('history-start-date').textContent = state.trackingStartDate;
+
       renderChecklist('daily', 'daily-list');
       renderChecklist('cpns', 'cpns-list', true);
       renderChecklist('english', 'eng-list');
@@ -510,6 +742,18 @@
         </li>
       `).join('');
 
+      document.getElementById('history-table-body').innerHTML = state.history.length
+        ? state.history.map(h => `
+          <tr>
+            <td class="px-3 py-2 font-mono text-xs text-slate-600">${escapeHtml(h.date)}</td>
+            <td class="px-3 py-2 font-medium text-slate-800">${escapeHtml(h.activity)}</td>
+            <td class="px-3 py-2 font-bold text-indigo-600">${escapeHtml(h.value)}</td>
+            <td class="px-3 py-2"><span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(h.source || 'Log')}</span></td>
+            <td class="px-3 py-2 text-right"><button onclick="deleteHistoryEntry(${h.id})" class="text-xs text-rose-500">Hapus</button></td>
+          </tr>
+        `).join('')
+        : `<tr><td colspan="5" class="px-3 py-4 text-center text-xs text-slate-400">Belum ada riwayat kegiatan tercatat.</td></tr>`;
+
       const allChecks = [...state.daily, ...state.cpns, ...state.english];
       const doneChecks = allChecks.filter(i => i.done).length;
       const pct = allChecks.length ? Math.round((doneChecks / allChecks.length) * 100) : 0;
@@ -520,6 +764,11 @@
       document.getElementById('stat-cpns').textContent = `${state.cpns.filter(i => i.done).length}/${state.cpns.length}`;
       document.getElementById('stat-vocab').textContent = `${state.vocab.length} kata`;
       document.getElementById('stat-pomodoro').textContent = `${state.pomodoroSessions || 0} sesi`;
+
+      populateActivityControls();
+      if (!document.getElementById('section-history').classList.contains('hidden')) {
+        renderHistoryChart();
+      }
     }
 
     function exportData() {
@@ -538,7 +787,10 @@
       const reader = new FileReader();
       reader.onload = ev => {
         try {
-          state = Object.assign({}, defaultData, JSON.parse(ev.target.result));
+          const parsed = JSON.parse(ev.target.result);
+          state = Object.assign({}, defaultData, parsed);
+          if (!state.trackingStartDate) state.trackingStartDate = TODAY_STR;
+          if (!Array.isArray(state.history)) state.history = [];
           saveState();
         } catch {
           alert('Format file JSON tidak valid.');
