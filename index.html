@@ -10,19 +10,33 @@
   <div class="max-w-4xl mx-auto px-4 py-8">
     <!-- Header & Ringkasan Progres -->
     <header class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div>
           <h1 class="text-2xl font-bold text-slate-900">Study & Activity Tracker</h1>
           <p class="text-sm text-slate-500 mt-1">Persiapan Seleksi CPNS, Bahasa Inggris & Rutinitas Harian</p>
         </div>
-        <div class="flex gap-2">
-          <button onclick="exportData()" class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">
-            Backup JSON
-          </button>
-          <label class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer">
-            Restore
-            <input type="file" accept=".json" onchange="importData(event)" class="hidden" />
-          </label>
+
+        <div class="flex flex-col sm:items-end gap-2">
+          <!-- Jam Terkini -->
+          <div class="bg-slate-900 text-white rounded-xl px-4 py-2.5 shadow-sm flex items-center gap-3">
+            <div>
+              <div class="flex items-baseline gap-1.5">
+                <span id="live-clock" class="text-xl sm:text-2xl font-mono font-bold tracking-tight">--:--:--</span>
+                <span id="live-tz" class="text-xs font-semibold text-indigo-300">WIB</span>
+              </div>
+              <p id="live-date" class="text-xs text-slate-300 mt-0.5">Memuat tanggal...</p>
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <button onclick="exportData()" class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">
+              Backup JSON
+            </button>
+            <label class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer">
+              Restore
+              <input type="file" accept=".json" onchange="importData(event)" class="hidden" />
+            </label>
+          </div>
         </div>
       </div>
 
@@ -236,6 +250,38 @@
     };
 
     let state = Object.assign({}, defaultData, JSON.parse(localStorage.getItem(STORAGE_KEY)) || {});
+
+    // --- LOGIKA JAM TERKINI ---
+    function getTimezoneLabel(date) {
+      const offsetMinutes = -date.getTimezoneOffset();
+      if (offsetMinutes === 420) return 'WIB';
+      if (offsetMinutes === 480) return 'WITA';
+      if (offsetMinutes === 540) return 'WIT';
+      const sign = offsetMinutes >= 0 ? '+' : '-';
+      const absMin = Math.abs(offsetMinutes);
+      const h = String(Math.floor(absMin / 60)).padStart(2, '0');
+      const m = String(absMin % 60).padStart(2, '0');
+      return `UTC${sign}${h}:${m}`;
+    }
+
+    function updateLiveClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+
+      document.getElementById('live-clock').textContent = `${hh}:${mm}:${ss}`;
+      document.getElementById('live-tz').textContent = getTimezoneLabel(now);
+      document.getElementById('live-date').textContent = now.toLocaleDateString('id-ID', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      });
+    }
+
+    setInterval(updateLiveClock, 1000);
+    // --- AKHIR LOGIKA JAM TERKINI ---
 
     // --- LOGIKA TIMER POMODORO ---
     const POMO_MODES = {
@@ -501,6 +547,7 @@
       reader.readAsText(file);
     }
 
+    updateLiveClock();
     updatePomodoroUI();
     renderAll();
   </script>
