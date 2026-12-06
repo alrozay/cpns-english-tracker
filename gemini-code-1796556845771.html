@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tracker Belajar CPNS & Bahasa Inggris</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen font-sans">
+  <div class="max-w-4xl mx-auto px-4 py-8">
+    <!-- Header & Ringkasan Progres -->
+    <header class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900">Study & Activity Tracker</h1>
+          <p class="text-sm text-slate-500 mt-1">Persiapan Seleksi CPNS, Bahasa Inggris & Rutinitas Harian</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="exportData()" class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">
+            Backup JSON
+          </button>
+          <label class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer">
+            Restore
+            <input type="file" accept=".json" onchange="importData(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Progress Bar Keseluruhan -->
+      <div class="mt-6">
+        <div class="flex justify-between text-xs font-semibold text-slate-600 mb-1.5">
+          <span>Total Progres Checklist</span>
+          <span id="overall-percent">0%</span>
+        </div>
+        <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+          <div id="overall-bar" class="bg-indigo-600 h-3 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-center">
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+            <p class="text-xs text-slate-500">Harian</p>
+            <p id="stat-daily" class="text-lg font-bold text-slate-800 mt-0.5">0/0</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+            <p class="text-xs text-slate-500">Materi CPNS</p>
+            <p id="stat-cpns" class="text-lg font-bold text-indigo-600 mt-0.5">0/0</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+            <p class="text-xs text-slate-500">Kosakata Inggris</p>
+            <p id="stat-vocab" class="text-lg font-bold text-emerald-600 mt-0.5">0 kata</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+            <p class="text-xs text-slate-500">Sesi Pomodoro</p>
+            <p id="stat-pomodoro" class="text-lg font-bold text-rose-600 mt-0.5">0 sesi</p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- TIMER POMODORO -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-6">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="pomo-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200">
+              Mode Fokus
+            </span>
+            <span class="text-xs text-slate-500">• 25m Fokus / 5m Istirahat</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5 mt-3">
+            <button onclick="setPomodoroMode('focus')" id="mode-focus" class="px-3 py-1 text-xs font-semibold rounded-lg bg-rose-600 text-white">
+              Fokus (25m)
+            </button>
+            <button onclick="setPomodoroMode('short')" id="mode-short" class="px-3 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">
+              Istirahat (5m)
+            </button>
+            <button onclick="setPomodoroMode('long')" id="mode-long" class="px-3 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">
+              Istirahat Panjang (15m)
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between md:justify-end gap-4">
+          <div id="pomo-display" class="text-3xl sm:text-4xl font-mono font-bold text-slate-900 tracking-tight">
+            25:00
+          </div>
+          <div class="flex gap-2">
+            <button onclick="togglePomodoro()" id="pomo-start-btn" class="px-4 py-2 text-sm font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition">
+              Mulai
+            </button>
+            <button onclick="resetPomodoro()" class="px-3 py-2 text-sm font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+              Reset
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Navigasi Tab -->
+    <nav class="flex gap-2 mb-6 overflow-x-auto pb-1">
+      <button onclick="switchTab('daily')" id="tab-daily" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white shadow-sm">
+        Kegiatan Harian
+      </button>
+      <button onclick="switchTab('cpns')" id="tab-cpns" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
+        Persiapan CPNS
+      </button>
+      <button onclick="switchTab('english')" id="tab-english" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">
+        Bahasa Inggris
+      </button>
+    </nav>
+
+    <!-- SECTION 1: KEGIATAN HARIAN -->
+    <section id="section-daily" class="space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-bold text-slate-900">Target Rutinitas Hari Ini</h2>
+          <button onclick="resetDailyChecks()" class="text-xs font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-lg border border-amber-200">
+            Reset Centang Harian
+          </button>
+        </div>
+
+        <form onsubmit="addDailyTask(event)" class="flex gap-2 mb-4">
+          <input id="daily-input" type="text" required placeholder="Tambah target harian (misal: Latihan 20 soal TIU)" class="flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl">
+            Tambah
+          </button>
+        </form>
+
+        <ul id="daily-list" class="divide-y divide-slate-100"></ul>
+      </div>
+    </section>
+
+    <!-- SECTION 2: PERSIAPAN CPNS -->
+    <section id="section-cpns" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <h2 class="text-lg font-bold text-slate-900 mb-4">Checklist Silabus SKD & SKB</h2>
+        <form onsubmit="addCpnsModule(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 mb-4">
+          <select id="cpns-cat" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
+            <option value="TWK">TWK</option>
+            <option value="TIU">TIU</option>
+            <option value="TKP">TKP</option>
+            <option value="SKB">SKB Bidang</option>
+          </select>
+          <input id="cpns-input" type="text" required placeholder="Nama sub-materi..." class="sm:col-span-2 px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl">
+            Tambah Materi
+          </button>
+        </form>
+        <ul id="cpns-list" class="divide-y divide-slate-100"></ul>
+      </div>
+
+      <!-- Log Skor Tryout CAT -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <h2 class="text-lg font-bold text-slate-900 mb-4">Catatan Skor Tryout SKD</h2>
+        <form onsubmit="addTryout(event)" class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-4">
+          <input id="to-name" type="text" required placeholder="Nama Tryout" class="col-span-2 sm:col-span-1 px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          <input id="to-twk" type="number" min="0" max="150" required placeholder="TWK" class="px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          <input id="to-tiu" type="number" min="0" max="175" required placeholder="TIU" class="px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          <input id="to-tkp" type="number" min="0" max="225" required placeholder="TKP" class="px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          <button type="submit" class="col-span-2 sm:col-span-1 px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold rounded-xl">
+            Simpan Skor
+          </button>
+        </form>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="text-xs text-slate-500 uppercase bg-slate-50">
+              <tr>
+                <th class="px-3 py-2">Tryout</th>
+                <th class="px-3 py-2">TWK</th>
+                <th class="px-3 py-2">TIU</th>
+                <th class="px-3 py-2">TKP</th>
+                <th class="px-3 py-2">Total</th>
+                <th class="px-3 py-2"></th>
+              </tr>
+            </thead>
+            <tbody id="tryout-list" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: BAHASA INGGRIS -->
+    <section id="section-english" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <h2 class="text-lg font-bold text-slate-900 mb-4">Checklist Latihan Bahasa Inggris</h2>
+        <form onsubmit="addEnglishTask(event)" class="flex gap-2 mb-4">
+          <input id="eng-input" type="text" required placeholder="Tambah target belajar (misal: Grammar Tenses / Reading)" class="flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-xl" />
+          <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl">
+            Tambah
+          </button>
+        </form>
+        <ul id="eng-list" class="divide-y divide-slate-100"></ul>
+      </div>
+
+      <!-- Bank Kosakata Pribadi -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <h2 class="text-lg font-bold text-slate-900 mb-4">Bank Kosakata & Frasa Baru</h2>
+        <form onsubmit="addVocab(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
+          <input id="vocab-word" type="text" required placeholder="Kata / Frasa Inggris" class="px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          <input id="vocab-meaning" type="text" required placeholder="Arti & contoh kalimat singkat" class="px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl">
+            Simpan Kata
+          </button>
+        </form>
+        <ul id="vocab-list" class="divide-y divide-slate-100"></ul>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'cpns_english_tracker_v1';
+
+    const defaultData = {
+      daily: [
+        { id: 1, text: 'Latihan 15 soal TIU (Numerik & Silogisme)', done: false },
+        { id: 2, text: 'Baca 1 artikel pendek bahasa Inggris & catat 3 kata baru', done: false },
+        { id: 3, text: 'Review rangkuman TWK / TKP selama 20 menit', done: false }
+      ],
+      cpns: [
+        { id: 101, cat: 'TWK', text: 'Pancasila & Implementasi Nilai Dasar', done: false },
+        { id: 102, cat: 'TWK', text: 'UUD 1945, NKRI & Pilar Negara', done: false },
+        { id: 103, cat: 'TIU', text: 'Kemampuan Verbal (Analogi, Silogisme, Analitis)', done: false },
+        { id: 104, cat: 'TIU', text: 'Kemampuan Numerik (Deret, Perbandingan, Soal Cerita)', done: false },
+        { id: 105, cat: 'TKP', text: 'Pelayanan Publik, Jejaring Kerja & Profesionalisme', done: false },
+        { id: 106, cat: 'SKB', text: 'Pemetaan Kisi-Kisi Kompetensi Bidang Teknis', done: false }
+      ],
+      tryouts: [],
+      english: [
+        { id: 201, text: 'Grammar Dasar: Tenses & Subject-Verb Agreement', done: false },
+        { id: 202, text: 'Reading Comprehension: Menentukan Main Idea', done: false },
+        { id: 203, text: 'Listening & Shadowing 10 menit/hari', done: false }
+      ],
+      vocab: [
+        { id: 301, word: 'Inevitable', meaning: 'Tidak terhindarkan — Change is inevitable in any organization.' }
+      ],
+      pomodoroSessions: 0
+    };
+
+    let state = Object.assign({}, defaultData, JSON.parse(localStorage.getItem(STORAGE_KEY)) || {});
+
+    // --- LOGIKA TIMER POMODORO ---
+    const POMO_MODES = {
+      focus: { seconds: 25 * 60, label: 'Mode Fokus', color: 'rose' },
+      short: { seconds: 5 * 60, label: 'Istirahat Pendek', color: 'emerald' },
+      long: { seconds: 15 * 60, label: 'Istirahat Panjang', color: 'indigo' }
+    };
+
+    let pomoMode = 'focus';
+    let pomoRemaining = POMO_MODES.focus.seconds;
+    let pomoInterval = null;
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.6);
+      } catch (e) {}
+    }
+
+    function updatePomodoroUI() {
+      const timeStr = formatTime(pomoRemaining);
+      document.getElementById('pomo-display').textContent = timeStr;
+      document.title = pomoInterval
+        ? `(${timeStr}) ${POMO_MODES[pomoMode].label}`
+        : 'Tracker Belajar CPNS & Bahasa Inggris';
+
+      const startBtn = document.getElementById('pomo-start-btn');
+      startBtn.textContent = pomoInterval ? 'Jeda' : 'Mulai';
+
+      const badge = document.getElementById('pomo-badge');
+      badge.textContent = POMO_MODES[pomoMode].label;
+
+      ['focus', 'short', 'long'].forEach(m => {
+        const btn = document.getElementById(`mode-${m}`);
+        if (m === pomoMode) {
+          btn.className = 'px-3 py-1 text-xs font-semibold rounded-lg bg-rose-600 text-white';
+        } else {
+          btn.className = 'px-3 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200';
+        }
+      });
+    }
+
+    function setPomodoroMode(mode) {
+      clearInterval(pomoInterval);
+      pomoInterval = null;
+      pomoMode = mode;
+      pomoRemaining = POMO_MODES[mode].seconds;
+      updatePomodoroUI();
+    }
+
+    function togglePomodoro() {
+      if (pomoInterval) {
+        clearInterval(pomoInterval);
+        pomoInterval = null;
+        updatePomodoroUI();
+        return;
+      }
+
+      pomoInterval = setInterval(() => {
+        if (pomoRemaining > 0) {
+          pomoRemaining--;
+          updatePomodoroUI();
+        } else {
+          clearInterval(pomoInterval);
+          pomoInterval = null;
+          playBeep();
+
+          if (pomoMode === 'focus') {
+            state.pomodoroSessions = (state.pomodoroSessions || 0) + 1;
+            saveState();
+            alert('Sesi fokus 25 menit selesai! Waktunya istirahat sejenak.');
+            setPomodoroMode('short');
+          } else {
+            alert('Waktu istirahat selesai! Siap lanjut fokus belajar?');
+            setPomodoroMode('focus');
+          }
+        }
+      }, 1000);
+
+      updatePomodoroUI();
+    }
+
+    function resetPomodoro() {
+      clearInterval(pomoInterval);
+      pomoInterval = null;
+      pomoRemaining = POMO_MODES[pomoMode].seconds;
+      updatePomodoroUI();
+    }
+    // --- AKHIR LOGIKA POMODORO ---
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function switchTab(tab) {
+      ['daily', 'cpns', 'english'].forEach(t => {
+        document.getElementById(`section-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          btn.className = 'tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white shadow-sm';
+        } else {
+          btn.className = 'tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50';
+        }
+      });
+    }
+
+    function toggleItem(listName, id) {
+      const item = state[listName].find(i => i.id === id);
+      if (item) item.done = !item.done;
+      saveState();
+    }
+
+    function deleteItem(listName, id) {
+      state[listName] = state[listName].filter(i => i.id !== id);
+      saveState();
+    }
+
+    function addDailyTask(e) {
+      e.preventDefault();
+      const input = document.getElementById('daily-input');
+      state.daily.push({ id: Date.now(), text: input.value.trim(), done: false });
+      input.value = '';
+      saveState();
+    }
+
+    function resetDailyChecks() {
+      state.daily.forEach(item => item.done = false);
+      saveState();
+    }
+
+    function addCpnsModule(e) {
+      e.preventDefault();
+      const cat = document.getElementById('cpns-cat').value;
+      const input = document.getElementById('cpns-input');
+      state.cpns.push({ id: Date.now(), cat, text: input.value.trim(), done: false });
+      input.value = '';
+      saveState();
+    }
+
+    function addTryout(e) {
+      e.preventDefault();
+      const name = document.getElementById('to-name').value.trim();
+      const twk = Number(document.getElementById('to-twk').value);
+      const tiu = Number(document.getElementById('to-tiu').value);
+      const tkp = Number(document.getElementById('to-tkp').value);
+      state.tryouts.push({ id: Date.now(), name, twk, tiu, tkp, total: twk + tiu + tkp });
+      e.target.reset();
+      saveState();
+    }
+
+    function addEnglishTask(e) {
+      e.preventDefault();
+      const input = document.getElementById('eng-input');
+      state.english.push({ id: Date.now(), text: input.value.trim(), done: false });
+      input.value = '';
+      saveState();
+    }
+
+    function addVocab(e) {
+      e.preventDefault();
+      const word = document.getElementById('vocab-word');
+      const meaning = document.getElementById('vocab-meaning');
+      state.vocab.unshift({ id: Date.now(), word: word.value.trim(), meaning: meaning.value.trim() });
+      word.value = '';
+      meaning.value = '';
+      saveState();
+    }
+
+    function renderChecklist(listName, elementId, showBadge = false) {
+      const ul = document.getElementById(elementId);
+      ul.innerHTML = state[listName].map(item => `
+        <li class="py-3 flex items-center justify-between gap-3">
+          <label class="flex items-center gap-3 cursor-pointer flex-1">
+            <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleItem('${listName}', ${item.id})" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+            ${showBadge ? `<span class="text-xs font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">${escapeHtml(item.cat)}</span>` : ''}
+            <span class="text-sm ${item.done ? 'line-through text-slate-400' : 'text-slate-700'}">${escapeHtml(item.text)}</span>
+          </label>
+          <button onclick="deleteItem('${listName}', ${item.id})" class="text-xs text-slate-400 hover:text-rose-600 px-2">Hapus</button>
+        </li>
+      `).join('');
+    }
+
+    function renderAll() {
+      renderChecklist('daily', 'daily-list');
+      renderChecklist('cpns', 'cpns-list', true);
+      renderChecklist('english', 'eng-list');
+
+      document.getElementById('tryout-list').innerHTML = state.tryouts.map(t => `
+        <tr>
+          <td class="px-3 py-2 font-medium text-slate-800">${escapeHtml(t.name)}</td>
+          <td class="px-3 py-2">${t.twk}</td>
+          <td class="px-3 py-2">${t.tiu}</td>
+          <td class="px-3 py-2">${t.tkp}</td>
+          <td class="px-3 py-2 font-bold text-indigo-600">${t.total}</td>
+          <td class="px-3 py-2 text-right"><button onclick="deleteItem('tryouts', ${t.id})" class="text-xs text-rose-500">Hapus</button></td>
+        </tr>
+      `).join('');
+
+      document.getElementById('vocab-list').innerHTML = state.vocab.map(v => `
+        <li class="py-3 flex items-start justify-between gap-3">
+          <div>
+            <p class="text-sm font-bold text-emerald-700">${escapeHtml(v.word)}</p>
+            <p class="text-xs text-slate-600 mt-0.5">${escapeHtml(v.meaning)}</p>
+          </div>
+          <button onclick="deleteItem('vocab', ${v.id})" class="text-xs text-slate-400 hover:text-rose-600 px-2">Hapus</button>
+        </li>
+      `).join('');
+
+      const allChecks = [...state.daily, ...state.cpns, ...state.english];
+      const doneChecks = allChecks.filter(i => i.done).length;
+      const pct = allChecks.length ? Math.round((doneChecks / allChecks.length) * 100) : 0;
+
+      document.getElementById('overall-percent').textContent = `${pct}%`;
+      document.getElementById('overall-bar').style.width = `${pct}%`;
+      document.getElementById('stat-daily').textContent = `${state.daily.filter(i => i.done).length}/${state.daily.length}`;
+      document.getElementById('stat-cpns').textContent = `${state.cpns.filter(i => i.done).length}/${state.cpns.length}`;
+      document.getElementById('stat-vocab').textContent = `${state.vocab.length} kata`;
+      document.getElementById('stat-pomodoro').textContent = `${state.pomodoroSessions || 0} sesi`;
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'backup-tracker-cpns-english.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importData(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          state = Object.assign({}, defaultData, JSON.parse(ev.target.result));
+          saveState();
+        } catch {
+          alert('Format file JSON tidak valid.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    updatePomodoroUI();
+    renderAll();
+  </script>
+</body>
+</html>
