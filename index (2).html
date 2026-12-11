@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tracker Belajar CPNS & Bahasa Inggris</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen font-sans">
+  <div class="max-w-4xl mx-auto px-4 py-8">
+    <!-- Header & Ringkasan Progres -->
+    <header class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-6">
+      <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900">Study & Activity Tracker</h1>
+          <p class="text-sm text-slate-500 mt-1">Persiapan Seleksi CPNS, Bahasa Inggris & Rutinitas Harian</p>
+          <p id="tracking-start-info" class="text-xs text-indigo-600 font-medium mt-1.5">History dimulai: Hari ini</p>
+        </div>
+
+        <div class="flex flex-col sm:items-end gap-2">
+          <!-- Jam Terkini -->
+          <div class="bg-slate-900 text-white rounded-xl px-4 py-2.5 shadow-sm flex items-center gap-3">
+            <div>
+              <div class="flex items-baseline gap-1.5">
+                <span id="live-clock" class="text-xl sm:text-2xl font-mono font-bold tracking-tight">--:--:--</span>
+                <span id="live-tz" class="text-xs font-semibold text-indigo-300">WIB</span>
+              </div>
+              <p id="live-date" class="text-xs text-slate-300 mt-0.5">Memuat tanggal...</p>
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <button onclick="exportData()" class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition">
+              Backup JSON
+            </button>
+            <label class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer">
+              Restore
+              <input type="file" accept=".json" onchange="importData(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress Bar Keseluruhan -->
+      <div class="mt-6">
+        <div class="flex justify-between text-xs font-semibold text-slate-600 mb-1.5">
+          <span>Total Progres Checklist</span>
+          <span id="overall-percent">0%</span>
+        </div>
+        <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+          <div id="overall-bar" class="bg-indigo-600 h-3 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-center">
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+            <p class="text-xs text-slate-500">Harian</p>
+            <p id="stat-daily" class="text-lg font-bold text-slate-800 mt-0.5">0/0</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+            <p class="text-xs text-slate-500">Materi CPNS</p>
+            <p id="stat-cpns" class="text-lg font-bold text-indigo-600 mt-0.5">0/0</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+            <p class="text-xs text-slate-500">Kosakata Inggris</p>
+            <p id="stat-vocab" class="text-lg font-bold text-emerald-600 mt-0.5">0 kata</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+            <p class="text-xs text-slate-500">Sesi Pomodoro</p>
+            <p id="stat-pomodoro" class="text-lg font-bold text-rose-600 mt-0.5">0 sesi</p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- TIMER POMODORO -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-6">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="pomo-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200">
+              Mode Fokus
+            </span>
+            <span class="text-xs text-slate-500">• 25m Fokus / 5m Istirahat</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5 mt-3">
+            <button onclick="setPomodoroMode('focus')" id="mode-focus" class="px-3 py-1 text-xs font-semibold rounded-lg bg-rose-600 text-white">
+              Fokus (25m)
+            </button>
+            <button onclick="setPomodoroMode('short')" id="mode-short" class="px-3 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">
+              Istirahat (5m)
+            </button>
+            <button onclick="setPomodoroMode('long')" id="mode-long" class="px-3 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">
+              Istirahat Panjang (15m)
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between md:justify-end gap-4">
+          <div id="pomo-display" class="text-3xl sm:text-4xl font-mono font-bold text-slate-900 tracking-tight">
+            25:00
+          </div>
+          <div class="flex gap-2">
+            <button onclick="togglePomodoro()" id="pomo-start-btn" class="px-4 py-2 text-sm font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition">
+              Mulai
+            </button>
+            <button onclick="resetPomodoro()" class="px-3 py-2 text-sm font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+              Reset
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Navigasi Tab -->
+    <nav class="flex gap-2 mb-6 overflow-x-auto pb-1">
+      <button onclick="switchTab('daily')" id="tab-daily" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white shadow-sm whitespace-nowrap">
+        Kegiatan Harian
+      </button>
+      <button onclick="switchTab('cpns')" id="tab-cpns" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 whitespace-nowrap">
+        Persiapan CPNS
+      </button>
+      <button onclick="switchTab('english')" id="tab-english" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 whitespace-nowrap">
+        Bahasa Inggris
+      </button>
+      <button onclick="switchTab('history')" id="tab-history" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 whitespace-nowrap">
+        History & Grafik
+      </button>
+    </nav>
+
+    <!-- SECTION 1: KEGIATAN HARIAN -->
+    <section id="section-daily" class="space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-bold text-slate-900">Target Rutinitas Hari Ini</h2>
+          <button onclick="resetDailyChecks()" class="text-xs font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-lg border border-amber-200">
+            Reset Centang Harian
+          </button>
+        </div>
+
+        <form onsubmit="addDailyTask(event)" class="flex gap-2 mb-4">
+          <input id="daily-input" type="text" required placeholder="Tambah target harian (misal: Latihan 20 soal TIU)" class="flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl">
+            Tambah
+          </button>
+        </form>
+
+        <ul id="daily-list" class="divide-y divide-slate-100"></ul>
+      </div>
+    </section>
+
+    <!-- SECTION 2: PERSIAPAN CPNS -->
+    <section id="section-cpns" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <h2 class="text-lg font-bold text-slate-900 mb-4">Checklist Silabus SKD & SKB</h2>
+        <form onsubmit="addCpnsModule(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 mb-4">
+          <select id="cpns-cat" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
+            <option value="TWK">TWK</option>
+            <option value="TIU">TIU</option>
+            <option value="TKP / TKD">TKP / TKD</option>
+            <option value="SKB">SKB Bidang</option>
+          </select>
+          <input id="cpns-input" type="text" required placeholder="Nama sub-materi..." class="sm:col-span-2 px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl">
+            Tambah Materi
+          </button>
+        </form>
+        <ul id="cpns-list" class="divide-y divide-slate-100"></ul>
+      </div>
+
+      <!-- EKSTRAK PDF PER HALAMAN & BUAT SOAL -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Ekstrak PDF per Halaman & Latihan Soal</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Unggah file <code class="bg-slate-100 px-1 rounded">.pdf</code> untuk mengecek teks per halaman terlebih dahulu, lalu tekan <strong>Buat Soal dari Teks</strong>.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="pdf-upload-subbab" class="px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white text-slate-700">
+              <option value="TWK">Sub-Bab: TWK</option>
+              <option value="TIU">Sub-Bab: TIU</option>
+              <option value="TKP / TKD">Sub-Bab: TKP / TKD</option>
+              <option value="SKB">Sub-Bab: SKB</option>
+            </select>
+
+            <label class="px-3.5 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl cursor-pointer transition">
+              Pilih File PDF
+              <input id="pdf-file-input" type="file" accept=".pdf,application/pdf" onchange="handlePdfUpload(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <p id="pdf-status-msg" class="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl px-3.5 py-2 mb-4 hidden"></p>
+
+        <!-- Panel Hasil Ekstrak Teks PDF per Halaman -->
+        <div id="pdf-pages-panel" class="hidden border border-slate-200 rounded-2xl p-4 bg-slate-50 mb-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Hasil Ekstrak Teks per Halaman</h3>
+              <p id="pdf-meta-info" class="text-xs text-slate-500">0 halaman</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="pdf-source-page" class="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white text-slate-700">
+                <option value="ALL">Semua Halaman</option>
+              </select>
+              <button type="button" onclick="generateQuestionsFromExtractedPages()" class="px-4 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition">
+                Buat Soal dari Teks
+              </button>
+              <button type="button" onclick="clearExtractedPdf()" class="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200 bg-slate-200/60 rounded-lg transition">
+                Tutup Teks
+              </button>
+            </div>
+          </div>
+
+          <div id="pdf-pages-container" class="space-y-3 max-h-96 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Ringkasan & Filter Sub-Bab -->
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3.5 mb-5">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-semibold text-slate-700">Jumlah Soal:</span>
+            <span id="q-count-all" class="px-2 py-0.5 rounded bg-white border border-slate-200 font-medium">Semua: 0</span>
+            <span id="q-count-twk" class="px-2 py-0.5 rounded bg-white border border-slate-200 font-medium">TWK: 0</span>
+            <span id="q-count-tiu" class="px-2 py-0.5 rounded bg-white border border-slate-200 font-medium">TIU: 0</span>
+            <span id="q-count-tkd" class="px-2 py-0.5 rounded bg-white border border-slate-200 font-medium">TKP/TKD: 0</span>
+            <span id="q-count-skb" class="px-2 py-0.5 rounded bg-white border border-slate-200 font-medium">SKB: 0</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <select id="quiz-subbab-filter" onchange="onSubbabFilterChange()" class="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-lg bg-white text-slate-700">
+              <option value="ALL">Semua Sub-Bab</option>
+              <option value="TWK">TWK</option>
+              <option value="TIU">TIU</option>
+              <option value="TKP / TKD">TKP / TKD</option>
+              <option value="SKB">SKB</option>
+            </select>
+            <button onclick="clearQuestionBank()" class="px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg border border-rose-200">
+              Hapus Soal
+            </button>
+          </div>
+        </div>
+
+        <!-- Area Latihan Soal Interaktif -->
+        <div id="quiz-workspace" class="border border-slate-200 rounded-2xl p-5 bg-white">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span id="quiz-badge-cat" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">-</span>
+              <span id="quiz-progress-text" class="text-xs font-medium text-slate-500">Soal 0 dari 0</span>
+            </div>
+            <div class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">
+              Skor Sesi: <span id="quiz-score-correct">0</span> / <span id="quiz-score-answered">0</span>
+            </div>
+          </div>
+
+          <p id="quiz-question-text" class="text-sm sm:text-base font-semibold text-slate-900 leading-relaxed mb-4">
+            Belum ada soal pada sub-bab ini.
+          </p>
+
+          <div id="quiz-options-list" class="space-y-2 mb-4"></div>
+
+          <div id="quiz-explanation-box" class="hidden text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl p-3.5 mb-4 text-slate-700"></div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <div class="flex gap-2">
+              <button onclick="prevQuizQuestion()" id="btn-prev-q" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-40">
+                Sebelumnya
+              </button>
+              <button onclick="nextQuizQuestion()" id="btn-next-q" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-40">
+                Soal Berikutnya
+              </button>
+            </div>
+            <button onclick="resetQuizSession()" class="px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg">
+              Ulangi Sesi Sub-Bab
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Log Skor Tryout CAT -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <h2 class="text-lg font-bold text-slate-900 mb-4">Catatan Skor Tryout SKD</h2>
+        <form onsubmit="addTryout(event)" class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-4">
+          <input id="to-name" type="text" required placeholder="Nama Tryout" class="col-span-2 sm:col-span-1 px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          <input id="to-twk" type="number" min="0" max="150" required placeholder="TWK" class="px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          <input id="to-tiu" type="number" min="0" max="175" required placeholder="TIU" class="px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          <input id="to-tkp" type="number" min="0" max="225" required placeholder="TKP" class="px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          <button type="submit" class="col-span-2 sm:col-span-1 px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold rounded-xl">
+            Simpan Skor
+          </button>
+        </form>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="text-xs text-slate-500 uppercase bg-slate-50">
+              <tr>
+                <th class="px-3 py-2">Tryout</th>
+                <th class="px-3 py-2">TWK</th>
+                <th class="px-3 py-2">TIU</th>
+                <th class="px-3 py-2">TKP</th>
+                <th class="px-3 py-2">Total</th>
+                <th class="px-3 py-2"></th>
+              </tr>
+            </thead>
+            <tbody id="tryout-list" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: BAHASA INGGRIS -->
+    <section id="section-english" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <h2 class="text-lg font-bold text-slate-900 mb-4">Checklist Latihan Bahasa Inggris</h2>
+        <form onsubmit="addEnglishTask(event)" class="flex gap-2 mb-4">
+          <input id="eng-input" type="text" required placeholder="Tambah target belajar (misal: Grammar Tenses / Reading)" class="flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-xl" />
+          <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl">
+            Tambah
+          </button>
+        </form>
+        <ul id="eng-list" class="divide-y divide-slate-100"></ul>
+      </div>
+
+      <!-- Bank Kosakata Pribadi -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <h2 class="text-lg font-bold text-slate-900 mb-4">Bank Kosakata & Frasa Baru</h2>
+        <form onsubmit="addVocab(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
+          <input id="vocab-word" type="text" required placeholder="Kata / Frasa Inggris" class="px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          <input id="vocab-meaning" type="text" required placeholder="Arti & contoh kalimat singkat" class="px-3 py-2 text-sm border border-slate-300 rounded-xl" />
+          <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl">
+            Simpan Kata
+          </button>
+        </form>
+        <ul id="vocab-list" class="divide-y divide-slate-100"></ul>
+      </div>
+    </section>
+
+    <!-- SECTION 4: HISTORY & GRAFIK KEGIATAN -->
+    <section id="section-history" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Catat Progres Kegiatan Hari Ini</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Mencatat otomatis saat checklist dicentang/sesi Pomodoro selesai/latihan soal dijawab, atau input manual nilai/durasi.</p>
+          </div>
+          <span class="text-xs font-semibold px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 w-fit">
+            Mulai: <span id="history-start-date">-</span>
+          </span>
+        </div>
+
+        <form onsubmit="addHistoryEntry(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 mb-6">
+          <input id="hist-activity" list="activity-suggestions" type="text" required placeholder="Nama kegiatan (misal: Latihan TIU)" class="sm:col-span-2 px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <datalist id="activity-suggestions"></datalist>
+          <input id="hist-value" type="number" min="1" step="1" required placeholder="Nilai / Menit (misal: 25)" class="px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl">
+            Simpan Log
+          </button>
+        </form>
+
+        <!-- Grafik Per Kegiatan -->
+        <div class="border-t border-slate-100 pt-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+            <h3 class="text-base font-bold text-slate-800">Grafik Tracking Tiap Kegiatan</h3>
+            <select id="chart-activity-filter" onchange="renderHistoryChart()" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white text-slate-700 font-medium">
+              <option value="__ALL__">Semua Kegiatan (Total Harian)</option>
+            </select>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-4 border border-slate-100">
+            <div class="relative h-64 w-full">
+              <canvas id="activityChart"></canvas>
+            </div>
+            <p id="chart-empty-msg" class="text-center text-xs text-slate-400 mt-2 hidden">
+              Belum ada data history tercatat. Centang kegiatan, selesaikan Pomodoro, atau simpan log di atas untuk melihat grafik.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabel Riwayat Tercatat -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <h3 class="text-base font-bold text-slate-900 mb-4">Riwayat Catatan Kegiatan</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="text-xs text-slate-500 uppercase bg-slate-50">
+              <tr>
+                <th class="px-3 py-2">Tanggal</th>
+                <th class="px-3 py-2">Kegiatan</th>
+                <th class="px-3 py-2">Nilai / Menit</th>
+                <th class="px-3 py-2">Sumber</th>
+                <th class="px-3 py-2"></th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const STORAGE_KEY = 'cpns_english_tracker_v1';
+
+    function getLocalDateStr(date = new Date()) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    const TODAY_STR = getLocalDateStr();
+
+    const defaultData = {
+      trackingStartDate: TODAY_STR,
+      daily: [
+        { id: 1, text: 'Latihan 15 soal TIU (Numerik & Silogisme)', done: false },
+        { id: 2, text: 'Baca 1 artikel pendek bahasa Inggris & catat 3 kata baru', done: false },
+        { id: 3, text: 'Review rangkuman TWK / TKP selama 20 menit', done: false }
+      ],
+      cpns: [
+        { id: 101, cat: 'TWK', text: 'Pancasila & Implementasi Nilai Dasar', done: false },
+        { id: 102, cat: 'TWK', text: 'UUD 1945, NKRI & Pilar Negara', done: false },
+        { id: 103, cat: 'TIU', text: 'Kemampuan Verbal (Analogi, Silogisme, Analitis)', done: false },
+        { id: 104, cat: 'TIU', text: 'Kemampuan Numerik (Deret, Perbandingan, Soal Cerita)', done: false },
+        { id: 105, cat: 'TKP / TKD', text: 'Pelayanan Publik, Jejaring Kerja & Profesionalisme', done: false },
+        { id: 106, cat: 'SKB', text: 'Pemetaan Kisi-Kisi Kompetensi Bidang Teknis', done: false }
+      ],
+      questionBank: [],
+      tryouts: [],
+      english: [
+        { id: 201, text: 'Grammar Dasar: Tenses & Subject-Verb Agreement', done: false },
+        { id: 202, text: 'Reading Comprehension: Menentukan Main Idea', done: false },
+        { id: 203, text: 'Listening & Shadowing 10 menit/hari', done: false }
+      ],
+      vocab: [
+        { id: 301, word: 'Inevitable', meaning: 'Tidak terhindarkan — Change is inevitable in any organization.' }
+      ],
+      pomodoroSessions: 0,
+      history: []
+    };
+
+    const rawSaved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+    let state = Object.assign({}, defaultData, rawSaved);
+    if (!state.trackingStartDate) state.trackingStartDate = TODAY_STR;
+    if (!Array.isArray(state.history)) state.history = [];
+    if (!Array.isArray(state.questionBank)) state.questionBank = [];
+
+    function recordHistory(activity, value = 1, source = 'Manual') {
+      const cleanActivity = String(activity || '').trim();
+      const numVal = Number(value);
+      if (!cleanActivity || !Number.isFinite(numVal) || numVal <= 0) return;
+
+      state.history.unshift({
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        date: getLocalDateStr(),
+        activity: cleanActivity,
+        value: numVal,
+        source
+      });
+    }
+
+    // --- EKSTRAK PDF PER HALAMAN & BUAT SOAL SETELAH DICEK ---
+    let extractedPdfPages = [];
+    let extractedPdfFileName = '';
+
+    function normalizeSubbab(raw) {
+      const s = String(raw || '').trim().toUpperCase();
+      if (s === 'TWK') return 'TWK';
+      if (s === 'TIU') return 'TIU';
+      if (s === 'TKP' || s === 'TKD' || s === 'TKP / TKD' || s === 'TKP/TKD') return 'TKP / TKD';
+      if (s === 'SKB' || s === 'SKB BIDANG') return 'SKB';
+      return 'TWK';
+    }
+
+    async function extractPagesFromPdf(file) {
+      if (!window.pdfjsLib) {
+        throw new Error('Pustaka pembaca PDF belum termuat. Periksa koneksi internet.');
+      }
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      const pages = [];
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const textContent = await page.getTextContent();
+        const pageText = textContent.items.map(item => item.str).join(' ').replace(/\s+/g, ' ').trim();
+        pages.push({
+          pageNumber: pageNum,
+          text: pageText
+        });
+      }
+
+      return pages;
+    }
+
+    function renderExtractedPagesPanel() {
+      const panel = document.getElementById('pdf-pages-panel');
+      const metaEl = document.getElementById('pdf-meta-info');
+      const pageSelect = document.getElementById('pdf-source-page');
+      const container = document.getElementById('pdf-pages-container');
+
+      if (!extractedPdfPages.length) {
+        panel.classList.add('hidden');
+        container.innerHTML = '';
+        return;
+      }
+
+      panel.classList.remove('hidden');
+      metaEl.textContent = `File: ${extractedPdfFileName} • ${extractedPdfPages.length} halaman`;
+
+      pageSelect.innerHTML = `<option value="ALL">Semua Halaman (${extractedPdfPages.length})</option>` +
+        extractedPdfPages.map(p => `<option value="${p.pageNumber}">Halaman ${p.pageNumber}</option>`).join('');
+
+      container.innerHTML = extractedPdfPages.map((p, idx) => `
+        <div class="bg-white border border-slate-200 rounded-xl p-3">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">Halaman ${p.pageNumber}</span>
+            <span class="text-[11px] text-slate-400" id="char-count-${idx}">${p.text.length} karakter</span>
+          </div>
+          <textarea
+            rows="4"
+            oninput="updateExtractedPageText(${idx}, this.value)"
+            class="w-full text-xs text-slate-700 border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            placeholder="Teks pada halaman ini kosong atau berupa gambar scan. Kamu bisa mengetik/menempel teks materi di sini sebelum membuat soal..."
+          >${escapeHtml(p.text)}</textarea>
+        </div>
+      `).join('');
+    }
+
+    function updateExtractedPageText(index, newText) {
+      if (!extractedPdfPages[index]) return;
+      extractedPdfPages[index].text = newText;
+      const counter = document.getElementById(`char-count-${index}`);
+      if (counter) counter.textContent = `${newText.length} karakter`;
+    }
+
+    function clearExtractedPdf() {
+      extractedPdfPages = [];
+      extractedPdfFileName = '';
+      renderExtractedPagesPanel();
+    }
+
+    async function handlePdfUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const statusEl = document.getElementById('pdf-status-msg');
+      statusEl.textContent = `Mengekstrak teks per halaman dari "${file.name}"...`;
+      statusEl.classList.remove('hidden');
+
+      try {
+        const pages = await extractPagesFromPdf(file);
+        extractedPdfPages = pages;
+        extractedPdfFileName = file.name;
+        renderExtractedPagesPanel();
+
+        const nonEmptyCount = pages.filter(p => p.text.trim().length > 0).length;
+        statusEl.textContent = `Ekstrak selesai (${pages.length} halaman, ${nonEmptyCount} halaman berteks). Periksa teks di bawah lalu klik "Buat Soal dari Teks".`;
+      } catch (err) {
+        statusEl.textContent = `Gagal membaca PDF: ${err.message || 'Pastikan file PDF valid.'}`;
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    function generateQuestionsFromText(rawText, subbab, sourceLabel, maxQuestions = 10) {
+      const cleaned = rawText
+        .replace(/\b(halaman|page)\s+\d+\b/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      const rawSentences = cleaned
+        .split(/(?<=[.!?])\s+/)
+        .map(s => s.trim())
+        .filter(s => s.length >= 35 && s.length <= 240);
+
+      const candidatePool = rawSentences.length ? rawSentences : [cleaned.slice(0, 180)].filter(Boolean);
+      const created = [];
+
+      const distractorsBySubbab = {
+        TWK: [
+          'Ketentuan yang bertentangan dengan nilai dasar persatuan dan konstitusi negara',
+          'Kebijakan yang hanya mengutamakan kepentingan kelompok tertentu tanpa dasar aturan',
+          'Pernyataan yang mengabaikan prinsip tertib hukum dan kepentingan umum'
+        ],
+        TIU: [
+          'Hasil perhitungan atau hubungan logika yang tidak sesuai dengan premis',
+          'Kesimpulan yang membalikkan arah perbandingan dari informasi yang diberikan',
+          'Pernyataan yang tidak memiliki keterkaitan logis dengan pola sebelumnya'
+        ],
+        'TKP / TKD': [
+          'Mengabaikan tanggung jawab tugas dan menyerahkan masalah tanpa solusi',
+          'Bersikap reaktif dan emosional saat menghadapi tekanan kerja atau pelayanan',
+          'Menunda penyelesaian tugas penting tanpa alasan yang jelas'
+        ],
+        SKB: [
+          'Prosedur teknis yang menyalahi standar operasional dan kaidah keilmuan',
+          'Langkah penanganan yang tidak relevan dengan prinsip kerja bidang terkait',
+          'Metode evaluasi yang mengabaikan akurasi dan ketepatan data'
+        ]
+      };
+
+      const poolDist = distractorsBySubbab[subbab] || distractorsBySubbab.TWK;
+
+      for (let i = 0; i < Math.min(maxQuestions, candidatePool.length); i++) {
+        const stmt = candidatePool[i];
+        const words = stmt.split(/\s+/).filter(w => /^[A-Za-zÀ-ÿ]{5,}$/.test(w.replace(/[^A-Za-zÀ-ÿ]/g, '')));
+        const keyWord = words.length ? words[Math.floor(words.length / 2)].replace(/[^A-Za-zÀ-ÿ]/g, '') : '';
+
+        const questionPrompt = keyWord
+          ? `Berdasarkan materi (${subbab}), pernyataan mana yang paling sesuai terkait "${keyWord}"?`
+          : `Berdasarkan materi (${subbab}) pada bagian ke-${i + 1}, pernyataan mana yang paling tepat?`;
+
+        const correctOptionText = stmt;
+        const wrongOpts = [];
+        for (let d = 0; d < 3; d++) {
+          const altSentence = candidatePool[(i + d + 1) % candidatePool.length];
+          if (altSentence && altSentence !== correctOptionText && wrongOpts.length < 3) {
+            wrongOpts.push(`Kebalikan dari pernyataan: "${altSentence.slice(0, 95)}${altSentence.length > 95 ? '...' : ''}"`);
+          } else if (wrongOpts.length < 3) {
+            wrongOpts.push(poolDist[d % poolDist.length]);
+          }
+        }
+
+        const letters = ['A', 'B', 'C', 'D'];
+        const correctIdx = i % 4;
+        const options = {};
+        let wrongCursor = 0;
+
+        letters.forEach((ltr, idx) => {
+          if (idx === correctIdx) {
+            options[ltr] = correctOptionText;
+          } else {
+            options[ltr] = wrongOpts[wrongCursor++] || poolDist[0];
+          }
+        });
+
+        created.push({
+          id: `q-pdf-${Date.now()}-${i}`,
+          subbab,
+          question: questionPrompt,
+          options,
+          answer: letters[correctIdx],
+          explanation: `${sourceLabel} — "${stmt}"`
+        });
+      }
+
+      return created;
+    }
+
+    function generateQuestionsFromExtractedPages() {
+      const statusEl = document.getElementById('pdf-status-msg');
+      if (!extractedPdfPages.length) {
+        statusEl.textContent = 'Belum ada teks PDF yang diekstrak. Pilih file PDF terlebih dahulu.';
+        statusEl.classList.remove('hidden');
+        return;
+      }
+
+      const subbab = normalizeSubbab(document.getElementById('pdf-upload-subbab').value);
+      const selectedPage = document.getElementById('pdf-source-page').value;
+
+      const chosenPages = selectedPage === 'ALL'
+        ? extractedPdfPages
+        : extractedPdfPages.filter(p => String(p.pageNumber) === String(selectedPage));
+
+      const combinedText = chosenPages
+        .map(p => (p.text || '').trim())
+        .filter(Boolean)
+        .join(' ');
+
+      if (combinedText.length < 25) {
+        statusEl.textContent = 'Teks pada halaman yang dipilih masih terlalu sedikit/kosong. Periksa atau lengkapi teksnya dulu.';
+        statusEl.classList.remove('hidden');
+        return;
+      }
+
+      const sourceLabel = selectedPage === 'ALL'
+        ? `${extractedPdfFileName} (Semua Halaman)`
+        : `${extractedPdfFileName} (Hal. ${selectedPage})`;
+
+      const generated = generateQuestionsFromText(combinedText, subbab, sourceLabel, 10);
+      if (!generated.length) {
+        statusEl.textContent = 'Tidak ada kalimat yang bisa diolah menjadi soal dari teks yang dipilih.';
+        statusEl.classList.remove('hidden');
+        return;
+      }
+
+      state.questionBank = [...state.questionBank, ...generated];
+      document.getElementById('quiz-subbab-filter').value = subbab;
+      quizIndex = 0;
+      saveState();
+
+      statusEl.textContent = `Berhasil membuat ${generated.length} soal latihan sub-bab ${subbab} dari ${sourceLabel}.`;
+      statusEl.classList.remove('hidden');
+    }
+
+    function clearQuestionBank() {
+      if (!confirm('Hapus seluruh soal latihan yang tersimpan?')) return;
+      state.questionBank = [];
+      quizIndex = 0;
+      quizAnswers = {};
+      saveState();
+    }
+
+    let quizIndex = 0;
+    let quizAnswers = {};
+
+    function getFilteredQuestions() {
+      const selected = document.getElementById('quiz-subbab-filter').value;
+      if (selected === 'ALL') return state.questionBank;
+      return state.questionBank.filter(q => normalizeSubbab(q.subbab) === selected);
+    }
+
+    function onSubbabFilterChange() {
+      quizIndex = 0;
+      renderQuizWorkspace();
+    }
+
+    function resetQuizSession() {
+      quizIndex = 0;
+      quizAnswers = {};
+      renderQuizWorkspace();
+    }
+
+    function selectQuizOption(questionId, chosenKey) {
+      const q = state.questionBank.find(item => item.id === questionId);
+      if (!q) return;
+
+      const prevChosen = quizAnswers[questionId];
+      quizAnswers[questionId] = chosenKey;
+
+      if (!prevChosen) {
+        const subLabel = normalizeSubbab(q.subbab);
+        recordHistory(`Latihan Soal PDF (${subLabel})`, 1, 'Latihan PDF');
+        saveState();
+      } else {
+        renderQuizWorkspace();
+      }
+    }
+
+    function prevQuizQuestion() {
+      if (quizIndex > 0) {
+        quizIndex--;
+        renderQuizWorkspace();
+      }
+    }
+
+    function nextQuizQuestion() {
+      const list = getFilteredQuestions();
+      if (quizIndex < list.length - 1) {
+        quizIndex++;
+        renderQuizWorkspace();
+      }
+    }
+
+    function renderQuizWorkspace() {
+      const allQ = state.questionBank;
+      document.getElementById('q-count-all').textContent = `Semua: ${allQ.length}`;
+      document.getElementById('q-count-twk').textContent = `TWK: ${allQ.filter(q => normalizeSubbab(q.subbab) === 'TWK').length}`;
+      document.getElementById('q-count-tiu').textContent = `TIU: ${allQ.filter(q => normalizeSubbab(q.subbab) === 'TIU').length}`;
+      document.getElementById('q-count-tkd').textContent = `TKP/TKD: ${allQ.filter(q => normalizeSubbab(q.subbab) === 'TKP / TKD').length}`;
+      document.getElementById('q-count-skb').textContent = `SKB: ${allQ.filter(q => normalizeSubbab(q.subbab) === 'SKB').length}`;
+
+      const list = getFilteredQuestions();
+      const badgeEl = document.getElementById('quiz-badge-cat');
+      const progEl = document.getElementById('quiz-progress-text');
+      const qTextEl = document.getElementById('quiz-question-text');
+      const optsEl = document.getElementById('quiz-options-list');
+      const expEl = document.getElementById('quiz-explanation-box');
+      const prevBtn = document.getElementById('btn-prev-q');
+      const nextBtn = document.getElementById('btn-next-q');
+
+      let correctCount = 0;
+      let answeredCount = 0;
+      list.forEach(item => {
+        if (quizAnswers[item.id]) {
+          answeredCount++;
+          if (quizAnswers[item.id] === item.answer) {
+            correctCount++;
+          }
+        }
+      });
+
+      document.getElementById('quiz-score-correct').textContent = correctCount;
+      document.getElementById('quiz-score-answered').textContent = answeredCount;
+
+      if (!list.length) {
+        badgeEl.textContent = document.getElementById('quiz-subbab-filter').value;
+        progEl.textContent = 'Soal 0 dari 0';
+        qTextEl.textContent = 'Belum ada soal pada sub-bab ini. Unggah file PDF, cek teks per halaman, lalu klik "Buat Soal dari Teks".';
+        optsEl.innerHTML = '';
+        expEl.classList.add('hidden');
+        prevBtn.disabled = true;
+        nextBtn.disabled = true;
+        return;
+      }
+
+      if (quizIndex >= list.length) quizIndex = 0;
+      const currentQ = list[quizIndex];
+      const subbabName = normalizeSubbab(currentQ.subbab);
+      const userChoice = quizAnswers[currentQ.id] || null;
+      const correctKey = currentQ.answer;
+
+      badgeEl.textContent = subbab
